@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentBrowser - HuggingFace 테스트 페이지</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .status-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .section {
+            margin-bottom: 40px;
+            padding: 25px;
+            border: 1px solid #e0e6ed;
+            border-radius: 8px;
+            background-color: #fafbfc;
+        }
+        
+        .section h2 {
+            color: #2c3e50;
+            margin-top: 0;
+            font-size: 1.8em;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .model-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .model-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .model-card h3 {
+            color: #2c3e50;
+            margin-top: 0;
+            font-size: 1.3em;
+        }
+        
+        .model-info {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }
+        
+        .model-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .status-not-loaded {
+            background-color: #f8f9fa;
+            color: #6c757d;
+        }
+        
+        .status-loading {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-loaded {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background-color: #218838;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        
+        .input-group input,
+        .input-group textarea,
+        .input-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        
+        .input-group input:focus,
+        .input-group textarea:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .input-group textarea {
+            height: 120px;
+            resize: vertical;
+        }
+        
+        .result-area {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 20px;
+            margin-top: 20px;
+            min-height: 100px;
+        }
+        
+        .result-item {
+            background: white;
+            border: 1px solid #e0e6ed;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .result-title {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .result-time {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        
+        .result-content {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        
+        .log-area {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 6px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+        
+        .log-timestamp {
+            color: #95a5a6;
+        }
+        
+        .log-info {
+            color: #3498db;
+        }
+        
+        .log-success {
+            color: #2ecc71;
+        }
+        
+        .log-error {
+            color: #e74c3c;
+        }
+        
+        .log-warning {
+            color: #f39c12;
+        }
+        
+        .system-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .info-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 15px;
+        }
+        
+        .info-card h4 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        
+        .info-value {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #3498db;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤗 AgentBrowser - HuggingFace 테스트</h1>
+        
+        <div class="status-banner">
+            <h3>Phase 3: HuggingFace 브라우저 통합 및 검증 테스트</h3>
+            <p>HuggingFace 모델이 브라우저 내에서 성공적으로 실행되는지 확인합니다.</p>
+        </div>
+        
+        <!-- 시스템 정보 -->
+        <div class="section">
+            <h2>📊 시스템 정보</h2>
+            <div class="system-info">
+                <div class="info-card">
+                    <h4>HuggingFace 상태</h4>
+                    <div class="info-value" id="hf-status">확인 중...</div>
+                </div>
+                <div class="info-card">
+                    <h4>PyTorch 상태</h4>
+                    <div class="info-value" id="torch-status">확인 중...</div>
+                </div>
+                <div class="info-card">
+                    <h4>메모리 사용량</h4>
+                    <div class="info-value" id="memory-usage">확인 중...</div>
+                </div>
+                <div class="info-card">
+                    <h4>로드된 모델</h4>
+                    <div class="info-value" id="loaded-models">0</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 모델 관리 -->
+        <div class="section">
+            <h2>🤖 모델 관리</h2>
+            <div class="controls">
+                <button class="btn-primary" onclick="loadAllModels()">모든 모델 로드</button>
+                <button class="btn-secondary" onclick="refreshModelStatus()">상태 새로고침</button>
+                <button class="btn-danger" onclick="unloadAllModels()">모든 모델 언로드</button>
+            </div>
+            
+            <div class="model-grid" id="model-grid">
+                <!-- 모델 카드들이 여기에 동적으로 추가됩니다 -->
+            </div>
+        </div>
+        
+        <!-- 텍스트 분석 테스트 -->
+        <div class="section">
+            <h2>📝 텍스트 분석 테스트</h2>
+            <div class="input-group">
+                <label for="analysis-model">분석 모델 선택:</label>
+                <select id="analysis-model">
+                    <option value="sentiment_analysis">감정 분석 (긍정/부정)</option>
+                    <option value="emotion_detection">감정 감지 (기쁨/슬픔/분노 등)</option>
+                    <option value="toxic_classification">독성 분류</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <label for="analysis-text">분석할 텍스트:</label>
+                <textarea id="analysis-text" placeholder="여기에 분석할 텍스트를 입력하세요...">This is a wonderful day! I'm feeling great and everything is perfect.</textarea>
+            </div>
+            
+            <div class="controls">
+                <button class="btn-primary" onclick="runAnalysis()">분석 실행</button>
+                <button class="btn-secondary" onclick="clearResults()">결과 지우기</button>
+            </div>
+            
+            <div class="result-area" id="analysis-results">
+                <p style="text-align: center; color: #666;">분석 결과가 여기에 표시됩니다.</p>
+            </div>
+        </div>
+        
+        <!-- 질문 답변 테스트 -->
+        <div class="section">
+            <h2>❓ 질문 답변 테스트</h2>
+            <div class="input-group">
+                <label for="context-text">컨텍스트 텍스트:</label>
+                <textarea id="context-text" placeholder="질문의 배경이 되는 텍스트를 입력하세요...">AgentBrowser is a modern web browser that integrates HuggingFace machine learning models. It was developed using PySide6 and Qt WebEngine, allowing users to run AI models directly in their browser.</textarea>
+            </div>
+            
+            <div class="input-group">
+                <label for="question-text">질문:</label>
+                <input type="text" id="question-text" placeholder="질문을 입력하세요..." value="What is AgentBrowser?">
+            </div>
+            
+            <div class="controls">
+                <button class="btn-primary" onclick="askQuestion()">질문하기</button>
+                <button class="btn-secondary" onclick="clearQAResults()">결과 지우기</button>
+            </div>
+            
+            <div class="result-area" id="qa-results">
+                <p style="text-align: center; color: #666;">질문 답변 결과가 여기에 표시됩니다.</p>
+            </div>
+        </div>
+        
+        <!-- 로그 출력 -->
+        <div class="section">
+            <h2>📋 실행 로그</h2>
+            <div class="controls">
+                <button class="btn-secondary" onclick="clearLogs()">로그 지우기</button>
+            </div>
+            <div class="log-area" id="log-area">
+                <div class="log-entry">
+                    <span class="log-timestamp">[시작]</span>
+                    <span class="log-info">HuggingFace 테스트 페이지 로드됨</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- QWebChannel 스크립트 -->
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    
+    <script>
+        // HuggingFace 테스트 스크립트
+        let hfService = null;
+        let modelLoader = null;
+        
+        // 사용 가능한 모델 정보
+        const availableModels = {
+            'sentiment_analysis': {
+                name: 'distilbert-base-uncased-finetuned-sst-2-english',
+                description: '감정 분석 (긍정/부정)',
+                size: '268MB'
+            },
+            'emotion_detection': {
+                name: 'j-hartmann/emotion-english-distilroberta-base',
+                description: '감정 감지 (기쁨/슬픔/분노 등)',
+                size: '308MB'
+            },
+            'toxic_classification': {
+                name: 'unitary/toxic-bert',
+                description: '독성 분류',
+                size: '438MB'
+            },
+            'question_answering': {
+                name: 'distilbert-base-cased-distilled-squad',
+                description: '질문 답변',
+                size: '247MB'
+            }
+        };
+        
+        // 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeHuggingFace();
+            setupModelGrid();
+            logMessage('페이지 초기화 완료', 'info');
+        });
+        
+        function initializeHuggingFace() {
+            logMessage('HuggingFace 서비스 초기화 중...', 'info');
+            
+            // AgentBridge 연결 확인
+            if (window.AgentBridge && window.AgentBridge.connected) {
+                logMessage('AgentBridge 연결됨', 'success');
+                
+                // HuggingFace 서비스 상태 확인
+                requestHuggingFaceStatus();
+                
+            } else {
+                logMessage('AgentBridge 연결 대기 중...', 'warning');
+                
+                // 연결 재시도
+                setTimeout(initializeHuggingFace, 1000);
+            }
+        }
+        
+        function setupModelGrid() {
+            const modelGrid = document.getElementById('model-grid');
+            
+            Object.entries(availableModels).forEach(([key, model]) => {
+                const modelCard = document.createElement('div');
+                modelCard.className = 'model-card';
+                modelCard.innerHTML = `
+                    <h3>${model.description}</h3>
+                    <div class="model-info">
+                        <strong>모델:</strong> ${model.name}<br>
+                        <strong>크기:</strong> ${model.size}
+                    </div>
+                    <div class="model-status status-not-loaded" id="status-${key}">
+                        미로드
+                    </div>
+                    <div class="controls">
+                        <button class="btn-primary" onclick="loadModel('${key}')">로드</button>
+                        <button class="btn-secondary" onclick="unloadModel('${key}')">언로드</button>
+                        <button class="btn-success" onclick="testModel('${key}')">테스트</button>
+                    </div>
+                `;
+                modelGrid.appendChild(modelCard);
+            });
+        }
+        
+        function requestHuggingFaceStatus() {
+            if (window.AgentBridge) {
+                window.AgentBridge.sendToPython('hf_status_request', {
+                    timestamp: new Date().toISOString()
+                });
+            }
+        }
+        
+        function loadModel(modelKey) {
+            logMessage(`모델 로드 요청: ${modelKey}`, 'info');
+            
+            if (window.AgentBridge) {
+                const modelInfo = availableModels[modelKey];
+                
+                // 상태 업데이트
+                updateModelStatus(modelKey, 'loading', '로딩 중...');
+                
+                // 모델 로드 요청
+                window.AgentBridge.sendToPython('hf_load_model', {
+                    model_key: modelKey,
+                    model_name: modelInfo.name,
+                    task_type: getTaskType(modelKey),
+                    timestamp: new Date().toISOString()
+                });
+            }
+        }
+        
+        function unloadModel(modelKey) {
+            logMessage(`모델 언로드 요청: ${modelKey}`, 'info');
+            
+            if (window.AgentBridge) {
+                window.AgentBridge.sendToPython('hf_unload_model', {
+                    model_key: modelKey,
+                    timestamp: new Date().toISOString()
+                });
+                
+                updateModelStatus(modelKey, 'not-loaded', '미로드');
+            }
+        }
+        
+        function testModel(modelKey) {
+            logMessage(`모델 테스트 실행: ${modelKey}`, 'info');
+            
+            const testTexts = {
+                'sentiment_analysis': 'This is a wonderful day!',
+                'emotion_detection': 'I am so happy to see you!',
+                'toxic_classification': 'This is a normal comment.',
+                'question_answering': 'What is machine learning?'
+            };
+            
+            runInference(modelKey, testTexts[modelKey] || 'Test message');
+        }
+        
+        function runAnalysis() {
+            const modelKey = document.getElementById('analysis-model').value;
+            const text = document.getElementById('analysis-text').value;
+            
+            if (!text.trim()) {
+                logMessage('분석할 텍스트를 입력해주세요.', 'error');
+                return;
+            }
+            
+            logMessage(`분석 시작: ${modelKey}`, 'info');
+            runInference(modelKey, text);
+        }
+        
+        function askQuestion() {
+            const context = document.getElementById('context-text').value;
+            const question = document.getElementById('question-text').value;
+            
+            if (!context.trim() || !question.trim()) {
+                logMessage('컨텍스트와 질문을 모두 입력해주세요.', 'error');
+                return;
+            }
+            
+            logMessage('질문 답변 시작', 'info');
+            
+            if (window.AgentBridge) {
+                const requestId = 'qa_' + Date.now();
+                
+                window.AgentBridge.sendToPython('hf_question_answering', {
+                    request_id: requestId,
+                    context: context,
+                    question: question,
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
+                    displayQAResult(result);
+                });
+            }
+        }
+        
+        function runInference(modelKey, text) {
+            if (window.AgentBridge) {
+                const requestId = 'inference_' + Date.now();
+                
+                window.AgentBridge.sendToPython('hf_inference', {
+                    request_id: requestId,
+                    model_key: modelKey,
+                    text: text,
+                    task_type: getTaskType(modelKey),
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
+                    displayAnalysisResult(result);
+                });
+            }
+        }
+        
+        function loadAllModels() {
+            logMessage('모든 모델 로드 시작', 'info');
+            Object.keys(availableModels).forEach(modelKey => {
+                loadModel(modelKey);
+            });
+        }
+        
+        function unloadAllModels() {
+            logMessage('모든 모델 언로드 시작', 'info');
+            Object.keys(availableModels).forEach(modelKey => {
+                unloadModel(modelKey);
+            });
+        }
+        
+        function refreshModelStatus() {
+            logMessage('모델 상태 새로고침', 'info');
+            requestHuggingFaceStatus();
+        }
+        
+        function updateModelStatus(modelKey, status, message) {
+            const statusElement = document.getElementById(`status-${modelKey}`);
+            if (statusElement) {
+                statusElement.textContent = message;
+                statusElement.className = `model-status status-${status}`;
+            }
+        }
+        
+        function displayAnalysisResult(result) {
+            const resultsArea = document.getElementById('analysis-results');
+            
+            const resultItem = document.createElement('div');
+            resultItem.className = 'result-item';
+            resultItem.innerHTML = `
+                <div class="result-header">
+                    <div class="result-title">분석 결과</div>
+                    <div class="result-time">${new Date().toLocaleString()}</div>
+                </div>
+                <div class="result-content">
+                    <strong>입력:</strong> ${result.input_text}<br>
+                    <strong>모델:</strong> ${result.model_name}<br>
+                    <strong>결과:</strong> ${JSON.stringify(result.result, null, 2)}<br>
+                    <strong>처리 시간:</strong> ${result.processing_time?.toFixed(3)}초
+                </div>
+            `;
+            
+            resultsArea.appendChild(resultItem);
+            resultsArea.scrollTop = resultsArea.scrollHeight;
+        }
+        
+        function displayQAResult(result) {
+            const resultsArea = document.getElementById('qa-results');
+            
+            const resultItem = document.createElement('div');
+            resultItem.className = 'result-item';
+            resultItem.innerHTML = `
+                <div class="result-header">
+                    <div class="result-title">질문 답변 결과</div>
+                    <div class="result-time">${new Date().toLocaleString()}</div>
+                </div>
+                <div class="result-content">
+                    <strong>질문:</strong> ${result.question}<br>
+                    <strong>답변:</strong> ${result.answer}<br>
+                    <strong>신뢰도:</strong> ${result.confidence?.toFixed(3)}<br>
+                    <strong>처리 시간:</strong> ${result.processing_time?.toFixed(3)}초
+                </div>
+            `;
+            
+            resultsArea.appendChild(resultItem);
+            resultsArea.scrollTop = resultsArea.scrollHeight;
+        }
+        
+        function clearResults() {
+            document.getElementById('analysis-results').innerHTML = 
+                '<p style="text-align: center; color: #666;">분석 결과가 여기에 표시됩니다.</p>';
+        }
+        
+        function clearQAResults() {
+            document.getElementById('qa-results').innerHTML = 
+                '<p style="text-align: center; color: #666;">질문 답변 결과가 여기에 표시됩니다.</p>';
+        }
+        
+        function clearLogs() {
+            document.getElementById('log-area').innerHTML = '';
+        }
+        
+        function logMessage(message, level = 'info') {
+            const logArea = document.getElementById('log-area');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `
+                <span class="log-timestamp">[${timestamp}]</span>
+                <span class="log-${level}">${message}</span>
+            `;
+            
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+        
+        function getTaskType(modelKey) {
+            const taskTypes = {
+                'sentiment_analysis': 'text-classification',
+                'emotion_detection': 'text-classification',
+                'toxic_classification': 'text-classification',
+                'question_answering': 'question-answering'
+            };
+            
+            return taskTypes[modelKey] || 'text-classification';
+        }
+        
+        function updateSystemInfo(info) {
+            document.getElementById('hf-status').textContent = info.huggingface_available ? '사용 가능' : '사용 불가';
+            document.getElementById('torch-status').textContent = info.torch_available ? '사용 가능' : '사용 불가';
+            document.getElementById('loaded-models').textContent = Object.keys(info.loaded_models || {}).length;
+            
+            if (info.memory_usage) {
+                document.getElementById('memory-usage').textContent = `${info.memory_usage.used_percent}%`;
+            }
+        }
+        
+        // AgentBridge 메시지 핸들러
+        if (window.AgentBridge) {
+            window.AgentBridge.onMessage('hf_status_response', function(data) {
+                updateSystemInfo(data);
+                logMessage('시스템 정보 업데이트됨', 'success');
+            });
+            
+            window.AgentBridge.onMessage('hf_model_loaded', function(data) {
+                updateModelStatus(data.model_key, 'loaded', '로드됨');
+                logMessage(`모델 로드 완료: ${data.model_key}`, 'success');
+            });
+            
+            window.AgentBridge.onMessage('hf_model_error', function(data) {
+                updateModelStatus(data.model_key, 'error', '오류');
+                logMessage(`모델 오류: ${data.model_key} - ${data.error}`, 'error');
+            });
+        }
+    </script>
+</body>
+</html>

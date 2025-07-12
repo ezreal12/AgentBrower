@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentBrowser - Bridge Test Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        
+        .section h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        
+        .test-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background-color: #0056b3;
+        }
+        
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-connected {
+            background-color: #28a745;
+        }
+        
+        .status-disconnected {
+            background-color: #dc3545;
+        }
+        
+        .test-result {
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .test-result.passed {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .test-result.failed {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        
+        .test-name {
+            font-weight: bold;
+        }
+        
+        .test-status {
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: white;
+        }
+        
+        .test-result.passed .test-status {
+            background-color: #28a745;
+        }
+        
+        .test-result.failed .test-status {
+            background-color: #dc3545;
+        }
+        
+        .test-message {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        .input-group input, .input-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .input-group textarea {
+            height: 80px;
+            resize: vertical;
+        }
+        
+        .response-area {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #dee2e6;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .log-timestamp {
+            color: #666;
+            font-size: 10px;
+        }
+        
+        .log-message {
+            color: #333;
+        }
+        
+        .log-error {
+            color: #dc3545;
+        }
+        
+        .log-success {
+            color: #28a745;
+        }
+        
+        #test-summary {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+        
+        #test-summary h3 {
+            margin-top: 0;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AgentBrowser - QWebChannel Bridge Test</h1>
+        
+        <!-- Connection Status -->
+        <div class="section">
+            <h2>Connection Status</h2>
+            <div id="connection-status">
+                <span class="status-indicator status-disconnected"></span>
+                <span id="connection-text">Disconnected</span>
+            </div>
+            <button onclick="testConnection()">Test Connection</button>
+        </div>
+        
+        <!-- Manual Test Controls -->
+        <div class="section">
+            <h2>Manual Test Controls</h2>
+            <div class="test-controls">
+                <button onclick="runBridgeTests()">Run All Tests</button>
+                <button onclick="testEcho()">Test Echo</button>
+                <button onclick="testPythonVersion()">Get Python Version</button>
+                <button onclick="testBridgeInfo()">Get Bridge Info</button>
+                <button onclick="testMLRequest()">Test ML Request</button>
+                <button onclick="testBrowserCommand()">Test Browser Command</button>
+                <button onclick="clearResults()">Clear Results</button>
+            </div>
+        </div>
+        
+        <!-- Custom Message Test -->
+        <div class="section">
+            <h2>Custom Message Test</h2>
+            <div class="input-group">
+                <label for="message-type">Message Type:</label>
+                <input type="text" id="message-type" placeholder="e.g., custom_test" value="custom_test">
+            </div>
+            <div class="input-group">
+                <label for="message-data">Message Data (JSON):</label>
+                <textarea id="message-data" placeholder='{"key": "value"}'>{
+    "test": "custom message",
+    "timestamp": "2024-01-01T00:00:00Z"
+}</textarea>
+            </div>
+            <button onclick="sendCustomMessage()">Send Custom Message</button>
+        </div>
+        
+        <!-- ML Request Test -->
+        <div class="section">
+            <h2>ML Request Test</h2>
+            <div class="input-group">
+                <label for="ml-task">Task Type:</label>
+                <input type="text" id="ml-task" placeholder="e.g., text_classification" value="text_classification">
+            </div>
+            <div class="input-group">
+                <label for="ml-text">Text to Process:</label>
+                <textarea id="ml-text" placeholder="Enter text for ML processing">This is a sample text for machine learning processing. It can be used for classification, sentiment analysis, or other NLP tasks.</textarea>
+            </div>
+            <button onclick="sendMLRequest()">Send ML Request</button>
+        </div>
+        
+        <!-- Test Results -->
+        <div class="section">
+            <h2>Test Results</h2>
+            <div id="test-results"></div>
+            <div id="test-summary"></div>
+        </div>
+        
+        <!-- Response Log -->
+        <div class="section">
+            <h2>Response Log</h2>
+            <div id="response-log" class="response-area"></div>
+            <button onclick="clearLog()">Clear Log</button>
+        </div>
+    </div>
+
+    <!-- Include QWebChannel -->
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    
+    <!-- Include Bridge Test JavaScript -->
+    <script src="bridge_test.js"></script>
+    
+    <script>
+        // Additional test functions for the UI
+        let responseCounter = 0;
+        
+        function updateConnectionStatus(connected) {
+            const statusIndicator = document.querySelector('.status-indicator');
+            const statusText = document.getElementById('connection-text');
+            
+            if (connected) {
+                statusIndicator.className = 'status-indicator status-connected';
+                statusText.textContent = 'Connected';
+            } else {
+                statusIndicator.className = 'status-indicator status-disconnected';
+                statusText.textContent = 'Disconnected';
+            }
+        }
+        
+        function testConnection() {
+            logMessage('Testing connection...', 'info');
+            
+            if (window.AgentBridge) {
+                if (window.AgentBridge.connected) {
+                    updateConnectionStatus(true);
+                    logMessage('Connection test: PASSED', 'success');
+                } else {
+                    updateConnectionStatus(false);
+                    logMessage('Connection test: FAILED - Bridge not connected', 'error');
+                }
+            } else {
+                updateConnectionStatus(false);
+                logMessage('Connection test: FAILED - AgentBridge not available', 'error');
+            }
+        }
+        
+        function testEcho() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('Echo test: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            const testMessage = 'Hello from test page!';
+            logMessage(`Sending echo test: ${testMessage}`, 'info');
+            
+            if (window.pythonBridge && window.pythonBridge.echo_message) {
+                window.pythonBridge.echo_message(testMessage, function(result) {
+                    logMessage(`Echo response: ${result}`, 'success');
+                });
+            }
+        }
+        
+        function testPythonVersion() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('Python version test: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            logMessage('Getting Python version...', 'info');
+            
+            if (window.pythonBridge && window.pythonBridge.get_python_version) {
+                window.pythonBridge.get_python_version(function(version) {
+                    logMessage(`Python version: ${version}`, 'success');
+                });
+            }
+        }
+        
+        function testBridgeInfo() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('Bridge info test: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            logMessage('Getting bridge info...', 'info');
+            
+            if (window.pythonBridge && window.pythonBridge.get_bridge_info) {
+                window.pythonBridge.get_bridge_info(function(info) {
+                    logMessage(`Bridge info: ${JSON.stringify(info, null, 2)}`, 'success');
+                });
+            }
+        }
+        
+        function testMLRequest() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('ML request test: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            const requestId = 'test_' + Date.now();
+            logMessage(`Sending ML request: ${requestId}`, 'info');
+            
+            // Register callback
+            window.AgentBridge.onMessage('ml_result_' + requestId, function(result) {
+                logMessage(`ML result for ${requestId}: ${JSON.stringify(result)}`, 'success');
+            });
+            
+            // Send request
+            window.AgentBridge.sendToPython('ml_request', {
+                request_id: requestId,
+                task_type: 'text_classification',
+                parameters: {
+                    text: 'This is a test message for ML processing',
+                    model: 'test_model'
+                }
+            });
+        }
+        
+        function testBrowserCommand() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('Browser command test: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            logMessage('Sending browser command...', 'info');
+            
+            window.AgentBridge.sendToPython('browser_command', {
+                command: 'test_command',
+                parameters: {
+                    test: 'Browser command test'
+                }
+            });
+            
+            logMessage('Browser command sent', 'success');
+        }
+        
+        function sendCustomMessage() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('Custom message: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            const messageType = document.getElementById('message-type').value;
+            const messageData = document.getElementById('message-data').value;
+            
+            try {
+                const data = JSON.parse(messageData);
+                logMessage(`Sending custom message: ${messageType}`, 'info');
+                
+                window.AgentBridge.sendToPython(messageType, data);
+                logMessage('Custom message sent', 'success');
+            } catch (error) {
+                logMessage(`Custom message error: ${error.message}`, 'error');
+            }
+        }
+        
+        function sendMLRequest() {
+            if (!window.AgentBridge || !window.AgentBridge.connected) {
+                logMessage('ML request: FAILED - Bridge not connected', 'error');
+                return;
+            }
+            
+            const taskType = document.getElementById('ml-task').value;
+            const text = document.getElementById('ml-text').value;
+            const requestId = 'custom_' + Date.now();
+            
+            logMessage(`Sending ML request: ${requestId} (${taskType})`, 'info');
+            
+            // Register callback
+            window.AgentBridge.onMessage('ml_result_' + requestId, function(result) {
+                logMessage(`ML result for ${requestId}: ${JSON.stringify(result)}`, 'success');
+            });
+            
+            // Send request
+            window.AgentBridge.sendToPython('ml_request', {
+                request_id: requestId,
+                task_type: taskType,
+                parameters: {
+                    text: text,
+                    model: 'default'
+                }
+            });
+        }
+        
+        function logMessage(message, type = 'info') {
+            const logDiv = document.getElementById('response-log');
+            const timestamp = new Date().toISOString();
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.innerHTML = `
+                <span class="log-timestamp">[${timestamp}]</span>
+                <span class="log-message">${message}</span>
+            `;
+            
+            logDiv.appendChild(logEntry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function clearLog() {
+            document.getElementById('response-log').innerHTML = '';
+        }
+        
+        function clearResults() {
+            document.getElementById('test-results').innerHTML = '';
+            document.getElementById('test-summary').innerHTML = '';
+        }
+        
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            logMessage('Test page loaded', 'info');
+            
+            // Check for AgentBridge every second
+            setInterval(function() {
+                if (window.AgentBridge && window.AgentBridge.connected) {
+                    updateConnectionStatus(true);
+                } else {
+                    updateConnectionStatus(false);
+                }
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
