@@ -475,20 +475,45 @@
         });
         
         function initializeHuggingFace() {
-            logMessage('HuggingFace 서비스 초기화 중...', 'info');
+            // 🔥 CORE FUNCTION LOG: initializeHuggingFace 함수 호출
+            const eventId = `initializeHuggingFace_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] initializeHuggingFace 함수 호출됨`, 'info');
             
             // AgentBridge 연결 확인
-            if (window.AgentBridge && window.AgentBridge.connected) {
-                logMessage('AgentBridge 연결됨', 'success');
+            logMessage(`🔥 [${eventId}] AgentBridge 연결 상태 확인 중...`, 'info');
+            logMessage(`🔥 [${eventId}] window.AgentBridge 존재: ${!!window.AgentBridge}`, 'info');
+            
+            if (window.AgentBridge) {
+                logMessage(`🔥 [${eventId}] AgentBridge.connected: ${window.AgentBridge.connected}`, 'info');
                 
-                // HuggingFace 서비스 상태 확인
-                requestHuggingFaceStatus();
-                
+                if (window.AgentBridge.connected) {
+                    logMessage(`🔥 [${eventId}] AgentBridge 연결됨 - 상태 요청 시작`, 'success');
+                    
+                    try {
+                        // HuggingFace 서비스 상태 확인
+                        logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 호출 시작`, 'info');
+                        requestHuggingFaceStatus();
+                        logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 호출 완료`, 'success');
+                    } catch (error) {
+                        logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 호출 실패: ${error.message}`, 'error');
+                    }
+                } else {
+                    logMessage(`🔥 [${eventId}] AgentBridge 연결되지 않음 - 재시도 예약`, 'warning');
+                    
+                    // 연결 재시도
+                    setTimeout(() => {
+                        logMessage(`🔥 [${eventId}] AgentBridge 연결 재시도 중...`, 'info');
+                        initializeHuggingFace();
+                    }, 1000);
+                }
             } else {
-                logMessage('AgentBridge 연결 대기 중...', 'warning');
+                logMessage(`🔥 [${eventId}] AgentBridge 객체가 존재하지 않음 - 재시도 예약`, 'warning');
                 
                 // 연결 재시도
-                setTimeout(initializeHuggingFace, 1000);
+                setTimeout(() => {
+                    logMessage(`🔥 [${eventId}] AgentBridge 객체 확인 재시도 중...`, 'info');
+                    initializeHuggingFace();
+                }, 1000);
             }
         }
         
@@ -518,47 +543,124 @@
         }
         
         function requestHuggingFaceStatus() {
+            // 🔥 CORE FUNCTION LOG: requestHuggingFaceStatus 함수 호출
+            const eventId = `requestHuggingFaceStatus_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 함수 호출됨`, 'info');
+            
             if (window.AgentBridge) {
-                window.AgentBridge.sendToPython('hf_status_request', {
-                    timestamp: new Date().toISOString()
-                });
+                logMessage(`🔥 [${eventId}] AgentBridge 연결 확인됨`, 'success');
+                
+                const requestData = {
+                    timestamp: new Date().toISOString(),
+                    event_id: eventId
+                };
+                
+                logMessage(`🔥 [${eventId}] Python으로 전송할 데이터: ${JSON.stringify(requestData)}`, 'info');
+                
+                try {
+                    window.AgentBridge.sendToPython('hf_status_request', requestData);
+                    logMessage(`🔥 [${eventId}] HuggingFace 상태 요청 전송 완료`, 'success');
+                } catch (error) {
+                    logMessage(`🔥 [${eventId}] HuggingFace 상태 요청 전송 실패: ${error.message}`, 'error');
+                }
+            } else {
+                logMessage(`🔥 [${eventId}] 오류: AgentBridge 연결되지 않음`, 'error');
             }
         }
         
         function loadModel(modelKey) {
-            logMessage(`모델 로드 요청: ${modelKey}`, 'info');
+            // 🔥 BUTTON EVENT LOG: 모델 로드 버튼 클릭
+            const eventId = `loadModel_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 모델 로드 버튼 클릭됨`, 'info');
+            logMessage(`🔥 [${eventId}] 파라미터: modelKey=${modelKey}`, 'info');
+            
+            // 사전 검증
+            if (!modelKey || !availableModels[modelKey]) {
+                logMessage(`🔥 [${eventId}] 오류: 유효하지 않은 모델 키 - ${modelKey}`, 'error');
+                return;
+            }
+            
+            logMessage(`🔥 [${eventId}] 모델 정보: ${JSON.stringify(availableModels[modelKey])}`, 'info');
             
             if (window.AgentBridge) {
+                logMessage(`🔥 [${eventId}] AgentBridge 연결 확인됨`, 'success');
                 const modelInfo = availableModels[modelKey];
                 
                 // 상태 업데이트
+                logMessage(`🔥 [${eventId}] 모델 상태를 '로딩 중'으로 업데이트`, 'info');
                 updateModelStatus(modelKey, 'loading', '로딩 중...');
                 
                 // 모델 로드 요청
-                window.AgentBridge.sendToPython('hf_load_model', {
+                const requestData = {
                     model_key: modelKey,
                     model_name: modelInfo.name,
                     task_type: getTaskType(modelKey),
-                    timestamp: new Date().toISOString()
-                });
+                    timestamp: new Date().toISOString(),
+                    event_id: eventId
+                };
+                
+                logMessage(`🔥 [${eventId}] Python으로 전송할 데이터: ${JSON.stringify(requestData)}`, 'info');
+                
+                try {
+                    window.AgentBridge.sendToPython('hf_load_model', requestData);
+                    logMessage(`🔥 [${eventId}] Python 요청 전송 완료`, 'success');
+                } catch (error) {
+                    logMessage(`🔥 [${eventId}] Python 요청 전송 실패: ${error.message}`, 'error');
+                }
+            } else {
+                logMessage(`🔥 [${eventId}] 오류: AgentBridge 연결되지 않음`, 'error');
             }
         }
         
         function unloadModel(modelKey) {
-            logMessage(`모델 언로드 요청: ${modelKey}`, 'info');
+            // 🔥 BUTTON EVENT LOG: 모델 언로드 버튼 클릭
+            const eventId = `unloadModel_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 모델 언로드 버튼 클릭됨`, 'info');
+            logMessage(`🔥 [${eventId}] 파라미터: modelKey=${modelKey}`, 'info');
+            
+            // 사전 검증
+            if (!modelKey) {
+                logMessage(`🔥 [${eventId}] 오류: 모델 키가 없음`, 'error');
+                return;
+            }
             
             if (window.AgentBridge) {
-                window.AgentBridge.sendToPython('hf_unload_model', {
-                    model_key: modelKey,
-                    timestamp: new Date().toISOString()
-                });
+                logMessage(`🔥 [${eventId}] AgentBridge 연결 확인됨`, 'success');
                 
-                updateModelStatus(modelKey, 'not-loaded', '미로드');
+                const requestData = {
+                    model_key: modelKey,
+                    timestamp: new Date().toISOString(),
+                    event_id: eventId
+                };
+                
+                logMessage(`🔥 [${eventId}] Python으로 전송할 데이터: ${JSON.stringify(requestData)}`, 'info');
+                
+                try {
+                    window.AgentBridge.sendToPython('hf_unload_model', requestData);
+                    logMessage(`🔥 [${eventId}] Python 요청 전송 완료`, 'success');
+                    
+                    // 상태 업데이트
+                    logMessage(`🔥 [${eventId}] 모델 상태를 '미로드'로 업데이트`, 'info');
+                    updateModelStatus(modelKey, 'not-loaded', '미로드');
+                } catch (error) {
+                    logMessage(`🔥 [${eventId}] Python 요청 전송 실패: ${error.message}`, 'error');
+                }
+            } else {
+                logMessage(`🔥 [${eventId}] 오류: AgentBridge 연결되지 않음`, 'error');
             }
         }
         
         function testModel(modelKey) {
-            logMessage(`모델 테스트 실행: ${modelKey}`, 'info');
+            // 🔥 BUTTON EVENT LOG: 모델 테스트 버튼 클릭
+            const eventId = `testModel_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 모델 테스트 버튼 클릭됨`, 'info');
+            logMessage(`🔥 [${eventId}] 파라미터: modelKey=${modelKey}`, 'info');
+            
+            // 사전 검증
+            if (!modelKey) {
+                logMessage(`🔥 [${eventId}] 오류: 모델 키가 없음`, 'error');
+                return;
+            }
             
             const testTexts = {
                 'sentiment_analysis': 'This is a wonderful day!',
@@ -567,86 +669,227 @@
                 'question_answering': 'What is machine learning?'
             };
             
-            runInference(modelKey, testTexts[modelKey] || 'Test message');
+            const testText = testTexts[modelKey] || 'Test message';
+            logMessage(`🔥 [${eventId}] 테스트 텍스트: "${testText}"`, 'info');
+            
+            try {
+                logMessage(`🔥 [${eventId}] runInference 함수 호출 시작`, 'info');
+                runInference(modelKey, testText);
+                logMessage(`🔥 [${eventId}] runInference 함수 호출 완료`, 'success');
+            } catch (error) {
+                logMessage(`🔥 [${eventId}] runInference 함수 호출 실패: ${error.message}`, 'error');
+            }
         }
         
         function runAnalysis() {
+            // 🔥 BUTTON EVENT LOG: 분석 실행 버튼 클릭
+            const eventId = `runAnalysis_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 분석 실행 버튼 클릭됨`, 'info');
+            
+            // 입력값 수집
             const modelKey = document.getElementById('analysis-model').value;
             const text = document.getElementById('analysis-text').value;
             
+            logMessage(`🔥 [${eventId}] 선택된 모델: ${modelKey}`, 'info');
+            logMessage(`🔥 [${eventId}] 입력 텍스트 길이: ${text.length}자`, 'info');
+            logMessage(`🔥 [${eventId}] 입력 텍스트: "${text.substring(0, 100)}${text.length > 100 ? '...' : ''}"`, 'info');
+            
+            // 입력값 검증
             if (!text.trim()) {
-                logMessage('분석할 텍스트를 입력해주세요.', 'error');
+                logMessage(`🔥 [${eventId}] 오류: 분석할 텍스트가 비어있음`, 'error');
                 return;
             }
             
-            logMessage(`분석 시작: ${modelKey}`, 'info');
-            runInference(modelKey, text);
+            if (!modelKey) {
+                logMessage(`🔥 [${eventId}] 오류: 모델이 선택되지 않음`, 'error');
+                return;
+            }
+            
+            try {
+                logMessage(`🔥 [${eventId}] runInference 함수 호출 시작`, 'info');
+                runInference(modelKey, text);
+                logMessage(`🔥 [${eventId}] runInference 함수 호출 완료`, 'success');
+            } catch (error) {
+                logMessage(`🔥 [${eventId}] runInference 함수 호출 실패: ${error.message}`, 'error');
+            }
         }
         
         function askQuestion() {
+            // 🔥 BUTTON EVENT LOG: 질문하기 버튼 클릭
+            const eventId = `askQuestion_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 질문하기 버튼 클릭됨`, 'info');
+            
+            // 입력값 수집
             const context = document.getElementById('context-text').value;
             const question = document.getElementById('question-text').value;
             
+            logMessage(`🔥 [${eventId}] 컨텍스트 길이: ${context.length}자`, 'info');
+            logMessage(`🔥 [${eventId}] 질문 길이: ${question.length}자`, 'info');
+            logMessage(`🔥 [${eventId}] 컨텍스트: "${context.substring(0, 100)}${context.length > 100 ? '...' : ''}"`, 'info');
+            logMessage(`🔥 [${eventId}] 질문: "${question}"`, 'info');
+            
+            // 입력값 검증
             if (!context.trim() || !question.trim()) {
-                logMessage('컨텍스트와 질문을 모두 입력해주세요.', 'error');
+                logMessage(`🔥 [${eventId}] 오류: 컨텍스트와 질문을 모두 입력해야 함`, 'error');
+                logMessage(`🔥 [${eventId}] 컨텍스트 비어있음: ${!context.trim()}`, 'error');
+                logMessage(`🔥 [${eventId}] 질문 비어있음: ${!question.trim()}`, 'error');
                 return;
             }
             
-            logMessage('질문 답변 시작', 'info');
-            
             if (window.AgentBridge) {
-                const requestId = 'qa_' + Date.now();
+                logMessage(`🔥 [${eventId}] AgentBridge 연결 확인됨`, 'success');
                 
-                window.AgentBridge.sendToPython('hf_question_answering', {
+                const requestId = 'qa_' + Date.now();
+                const requestData = {
                     request_id: requestId,
                     context: context,
                     question: question,
-                    timestamp: new Date().toISOString()
-                });
+                    timestamp: new Date().toISOString(),
+                    event_id: eventId
+                };
                 
-                // 결과 콜백 등록
-                window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
-                    displayQAResult(result);
-                });
+                logMessage(`🔥 [${eventId}] 요청 ID: ${requestId}`, 'info');
+                logMessage(`🔥 [${eventId}] Python으로 전송할 데이터: ${JSON.stringify(requestData)}`, 'info');
+                
+                try {
+                    window.AgentBridge.sendToPython('hf_question_answering', requestData);
+                    logMessage(`🔥 [${eventId}] Python 요청 전송 완료`, 'success');
+                    
+                    // 결과 콜백 등록
+                    logMessage(`🔥 [${eventId}] 결과 콜백 등록: hf_result_${requestId}`, 'info');
+                    window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
+                        logMessage(`🔥 [${eventId}] 결과 콜백 호출됨`, 'success');
+                        displayQAResult(result);
+                    });
+                } catch (error) {
+                    logMessage(`🔥 [${eventId}] Python 요청 전송 실패: ${error.message}`, 'error');
+                }
+            } else {
+                logMessage(`🔥 [${eventId}] 오류: AgentBridge 연결되지 않음`, 'error');
             }
         }
         
         function runInference(modelKey, text) {
+            // 🔥 CORE FUNCTION LOG: runInference 함수 호출
+            const eventId = `runInference_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] runInference 함수 호출됨`, 'info');
+            logMessage(`🔥 [${eventId}] 파라미터: modelKey=${modelKey}, text길이=${text.length}자`, 'info');
+            
+            // 사전 검증
+            if (!modelKey) {
+                logMessage(`🔥 [${eventId}] 오류: modelKey가 없음`, 'error');
+                return;
+            }
+            
+            if (!text || text.trim().length === 0) {
+                logMessage(`🔥 [${eventId}] 오류: 입력 텍스트가 비어있음`, 'error');
+                return;
+            }
+            
             if (window.AgentBridge) {
-                const requestId = 'inference_' + Date.now();
+                logMessage(`🔥 [${eventId}] AgentBridge 연결 확인됨`, 'success');
                 
-                window.AgentBridge.sendToPython('hf_inference', {
+                const requestId = 'inference_' + Date.now();
+                const taskType = getTaskType(modelKey);
+                
+                const requestData = {
                     request_id: requestId,
                     model_key: modelKey,
                     text: text,
-                    task_type: getTaskType(modelKey),
-                    timestamp: new Date().toISOString()
-                });
+                    task_type: taskType,
+                    timestamp: new Date().toISOString(),
+                    event_id: eventId
+                };
                 
-                // 결과 콜백 등록
-                window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
-                    displayAnalysisResult(result);
-                });
+                logMessage(`🔥 [${eventId}] 요청 ID: ${requestId}`, 'info');
+                logMessage(`🔥 [${eventId}] 작업 타입: ${taskType}`, 'info');
+                logMessage(`🔥 [${eventId}] Python으로 전송할 데이터: ${JSON.stringify(requestData)}`, 'info');
+                
+                try {
+                    window.AgentBridge.sendToPython('hf_inference', requestData);
+                    logMessage(`🔥 [${eventId}] Python 추론 요청 전송 완료`, 'success');
+                    
+                    // 결과 콜백 등록
+                    logMessage(`🔥 [${eventId}] 결과 콜백 등록: hf_result_${requestId}`, 'info');
+                    window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
+                        logMessage(`🔥 [${eventId}] 추론 결과 콜백 호출됨`, 'success');
+                        logMessage(`🔥 [${eventId}] 결과 데이터: ${JSON.stringify(result)}`, 'info');
+                        displayAnalysisResult(result);
+                    });
+                } catch (error) {
+                    logMessage(`🔥 [${eventId}] Python 추론 요청 전송 실패: ${error.message}`, 'error');
+                }
+            } else {
+                logMessage(`🔥 [${eventId}] 오류: AgentBridge 연결되지 않음`, 'error');
             }
         }
         
         function loadAllModels() {
-            logMessage('모든 모델 로드 시작', 'info');
-            Object.keys(availableModels).forEach(modelKey => {
-                loadModel(modelKey);
+            // 🔥 BUTTON EVENT LOG: 모든 모델 로드 버튼 클릭
+            const eventId = `loadAllModels_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 모든 모델 로드 버튼 클릭됨`, 'info');
+            
+            const modelKeys = Object.keys(availableModels);
+            logMessage(`🔥 [${eventId}] 로드할 모델 수: ${modelKeys.length}`, 'info');
+            logMessage(`🔥 [${eventId}] 로드할 모델 목록: ${modelKeys.join(', ')}`, 'info');
+            
+            let successCount = 0;
+            let errorCount = 0;
+            
+            modelKeys.forEach((modelKey, index) => {
+                try {
+                    logMessage(`🔥 [${eventId}] 모델 ${index + 1}/${modelKeys.length} 로드 시작: ${modelKey}`, 'info');
+                    loadModel(modelKey);
+                    successCount++;
+                    logMessage(`🔥 [${eventId}] 모델 ${modelKey} 로드 요청 성공`, 'success');
+                } catch (error) {
+                    errorCount++;
+                    logMessage(`🔥 [${eventId}] 모델 ${modelKey} 로드 요청 실패: ${error.message}`, 'error');
+                }
             });
+            
+            logMessage(`🔥 [${eventId}] 모든 모델 로드 요청 완료 - 성공: ${successCount}, 실패: ${errorCount}`, 'info');
         }
         
         function unloadAllModels() {
-            logMessage('모든 모델 언로드 시작', 'info');
-            Object.keys(availableModels).forEach(modelKey => {
-                unloadModel(modelKey);
+            // 🔥 BUTTON EVENT LOG: 모든 모델 언로드 버튼 클릭
+            const eventId = `unloadAllModels_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 모든 모델 언로드 버튼 클릭됨`, 'info');
+            
+            const modelKeys = Object.keys(availableModels);
+            logMessage(`🔥 [${eventId}] 언로드할 모델 수: ${modelKeys.length}`, 'info');
+            logMessage(`🔥 [${eventId}] 언로드할 모델 목록: ${modelKeys.join(', ')}`, 'info');
+            
+            let successCount = 0;
+            let errorCount = 0;
+            
+            modelKeys.forEach((modelKey, index) => {
+                try {
+                    logMessage(`🔥 [${eventId}] 모델 ${index + 1}/${modelKeys.length} 언로드 시작: ${modelKey}`, 'info');
+                    unloadModel(modelKey);
+                    successCount++;
+                    logMessage(`🔥 [${eventId}] 모델 ${modelKey} 언로드 요청 성공`, 'success');
+                } catch (error) {
+                    errorCount++;
+                    logMessage(`🔥 [${eventId}] 모델 ${modelKey} 언로드 요청 실패: ${error.message}`, 'error');
+                }
             });
+            
+            logMessage(`🔥 [${eventId}] 모든 모델 언로드 요청 완료 - 성공: ${successCount}, 실패: ${errorCount}`, 'info');
         }
         
         function refreshModelStatus() {
-            logMessage('모델 상태 새로고침', 'info');
-            requestHuggingFaceStatus();
+            // 🔥 BUTTON EVENT LOG: 상태 새로고침 버튼 클릭
+            const eventId = `refreshModelStatus_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 상태 새로고침 버튼 클릭됨`, 'info');
+            
+            try {
+                logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 함수 호출 시작`, 'info');
+                requestHuggingFaceStatus();
+                logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 함수 호출 완료`, 'success');
+            } catch (error) {
+                logMessage(`🔥 [${eventId}] requestHuggingFaceStatus 함수 호출 실패: ${error.message}`, 'error');
+            }
         }
         
         function updateModelStatus(modelKey, status, message) {
@@ -702,17 +945,69 @@
         }
         
         function clearResults() {
-            document.getElementById('analysis-results').innerHTML = 
-                '<p style="text-align: center; color: #666;">분석 결과가 여기에 표시됩니다.</p>';
+            // 🔥 BUTTON EVENT LOG: 결과 지우기 버튼 클릭
+            const eventId = `clearResults_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 분석 결과 지우기 버튼 클릭됨`, 'info');
+            
+            try {
+                const resultsElement = document.getElementById('analysis-results');
+                if (resultsElement) {
+                    const previousContent = resultsElement.innerHTML;
+                    logMessage(`🔥 [${eventId}] 이전 결과 내용 길이: ${previousContent.length}자`, 'info');
+                    
+                    resultsElement.innerHTML = '<p style="text-align: center; color: #666;">분석 결과가 여기에 표시됩니다.</p>';
+                    logMessage(`🔥 [${eventId}] 분석 결과 영역 초기화 완료`, 'success');
+                } else {
+                    logMessage(`🔥 [${eventId}] 오류: analysis-results 요소를 찾을 수 없음`, 'error');
+                }
+            } catch (error) {
+                logMessage(`🔥 [${eventId}] 분석 결과 지우기 실패: ${error.message}`, 'error');
+            }
         }
         
         function clearQAResults() {
-            document.getElementById('qa-results').innerHTML = 
-                '<p style="text-align: center; color: #666;">질문 답변 결과가 여기에 표시됩니다.</p>';
+            // 🔥 BUTTON EVENT LOG: QA 결과 지우기 버튼 클릭
+            const eventId = `clearQAResults_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] QA 결과 지우기 버튼 클릭됨`, 'info');
+            
+            try {
+                const resultsElement = document.getElementById('qa-results');
+                if (resultsElement) {
+                    const previousContent = resultsElement.innerHTML;
+                    logMessage(`🔥 [${eventId}] 이전 QA 결과 내용 길이: ${previousContent.length}자`, 'info');
+                    
+                    resultsElement.innerHTML = '<p style="text-align: center; color: #666;">질문 답변 결과가 여기에 표시됩니다.</p>';
+                    logMessage(`🔥 [${eventId}] QA 결과 영역 초기화 완료`, 'success');
+                } else {
+                    logMessage(`🔥 [${eventId}] 오류: qa-results 요소를 찾을 수 없음`, 'error');
+                }
+            } catch (error) {
+                logMessage(`🔥 [${eventId}] QA 결과 지우기 실패: ${error.message}`, 'error');
+            }
         }
         
         function clearLogs() {
-            document.getElementById('log-area').innerHTML = '';
+            // 🔥 BUTTON EVENT LOG: 로그 지우기 버튼 클릭
+            const eventId = `clearLogs_${Date.now()}`;
+            logMessage(`🔥 [${eventId}] 로그 지우기 버튼 클릭됨`, 'info');
+            
+            try {
+                const logElement = document.getElementById('log-area');
+                if (logElement) {
+                    const previousLogCount = logElement.children.length;
+                    logMessage(`🔥 [${eventId}] 이전 로그 항목 수: ${previousLogCount}개`, 'info');
+                    
+                    // 현재 로그 메시지를 마지막으로 남기고 나머지 지우기
+                    setTimeout(() => {
+                        logElement.innerHTML = '';
+                        logMessage(`🔥 [${eventId}] 로그 영역 초기화 완료`, 'success');
+                    }, 100);
+                } else {
+                    logMessage(`🔥 [${eventId}] 오류: log-area 요소를 찾을 수 없음`, 'error');
+                }
+            } catch (error) {
+                logMessage(`🔥 [${eventId}] 로그 지우기 실패: ${error.message}`, 'error');
+            }
         }
         
         function logMessage(message, level = 'info') {

@@ -19,6 +19,7 @@ from PySide6.QtCore import Qt, QUrl, Slot
 from PySide6.QtGui import QAction, QIcon, QKeySequence
 
 from .web_view import CustomWebEngineView
+from .enhanced_web_page import EnhancedWebEnginePage
 from communication.bridge_fixed import WebChannelBridge
 from ml import HuggingFaceService, ModelLoader
 
@@ -35,6 +36,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.web_view = None
+        self.enhanced_page = None
         self.url_bar = None
         self.progress_bar = None
         self.status_label = None
@@ -68,8 +70,12 @@ class MainWindow(QMainWindow):
         # Create navigation toolbar
         self.create_navigation_toolbar()
         
-        # Create web view
+        # Create enhanced web page
+        self.enhanced_page = EnhancedWebEnginePage()
+        
+        # Create web view with enhanced page
         self.web_view = CustomWebEngineView()
+        self.web_view.setPage(self.enhanced_page)
         layout.addWidget(self.web_view)
         
         # Create status bar
@@ -175,10 +181,10 @@ class MainWindow(QMainWindow):
                 
                 # Import bridge module with error handling
                 try:
-                    from ..communication.bridge import WebChannelBridge
-                    debug_log("Bridge module imported successfully", "SUCCESS")
+                    from communication.bridge_fixed import WebChannelBridge
+                    debug_log("Bridge_fixed module imported successfully", "SUCCESS")
                 except ImportError as e:
-                    debug_log(f"Failed to import bridge module: {e}", "ERROR")
+                    debug_log(f"Failed to import bridge_fixed module: {e}", "ERROR")
                     return
                 
                 # Create bridge instance with detailed error handling

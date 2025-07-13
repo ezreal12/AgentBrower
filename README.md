@@ -39,6 +39,9 @@ AgentBrowser는 Python, PySide6, 그리고 HuggingFace Transformers를 기반으
     cd src
     python -m browser.main
     ```
+    ```bash
+    python monitor_logs.py
+    ```
 
 ## 5. 프로젝트 구조
 
