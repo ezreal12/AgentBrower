@@ -37,7 +37,14 @@ class CustomWebEnginePage(QWebEnginePage):
             2: "ERROR"
         }.get(level, "UNKNOWN")
         
-        console_msg = f"[{level_str}] {message} (Line: {line_number}, Source: {source_id})"
+        # Enhanced console logging with timestamp
+        import datetime
+        timestamp = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        console_msg = f"[{timestamp}] JS-{level_str}: {message} (Line: {line_number}, Source: {source_id})"
+        
+        # Print to terminal for debugging
+        print(f"🌐 {console_msg}")
+        
         self.console_message_received.emit(console_msg, level, source_id)
         
         # Call parent implementation
@@ -82,11 +89,31 @@ class CustomWebEngineView(QWebEngineView):
     
     def navigate_to_url(self, url):
         """Navigate to a specific URL"""
+        import datetime
+        timestamp = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        print(f"🌐 [{timestamp}] WEB-ACTION: Navigating to URL: {url}")
+        
         if isinstance(url, str):
-            if not url.startswith(('http://', 'https://')):
+            # Handle file URLs properly
+            if url.startswith('file://'):
+                print(f"🌐 [{timestamp}] WEB-DEBUG: Processing file URL: {url}")
+                # Extract the file path from file:// URL
+                file_path = url[7:]  # Remove 'file://' prefix
+                url_obj = QUrl.fromLocalFile(file_path)
+                print(f"🌐 [{timestamp}] WEB-DEBUG: File path extracted: {file_path}")
+            elif not url.startswith(('http://', 'https://', 'file://')):
+                print(f"🌐 [{timestamp}] WEB-DEBUG: Adding https:// prefix to: {url}")
                 url = 'https://' + url
-            url = QUrl(url)
-        self.setUrl(url)
+                url_obj = QUrl(url)
+            else:
+                url_obj = QUrl(url)
+        else:
+            url_obj = url
+        
+        print(f"🌐 [{timestamp}] WEB-DEBUG: Final URL object: {url_obj.toString()}")
+        print(f"🌐 [{timestamp}] WEB-DEBUG: URL is valid: {url_obj.isValid()}")
+        
+        self.setUrl(url_obj)
     
     def get_current_url(self):
         """Get current URL as string"""

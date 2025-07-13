@@ -6,6 +6,7 @@ Main application window with browser interface and navigation controls.
 
 import sys
 import os
+import datetime
 
 # Add the src directory to the Python path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
@@ -18,8 +19,14 @@ from PySide6.QtCore import Qt, QUrl, Slot
 from PySide6.QtGui import QAction, QIcon, QKeySequence
 
 from .web_view import CustomWebEngineView
-from communication import WebChannelBridge
+from communication.bridge_fixed import WebChannelBridge
 from ml import HuggingFaceService, ModelLoader
+
+
+def debug_log(message, log_type="INFO"):
+    """Enhanced debug logging with timestamp and type"""
+    timestamp = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    print(f"🐍 [{timestamp}] PY-{log_type}: {message}")
 
 
 class MainWindow(QMainWindow):
@@ -35,10 +42,16 @@ class MainWindow(QMainWindow):
         self.hf_service = None  # HuggingFace service (Phase 3)
         self.model_loader = None  # Model loader (Phase 3)
         
+        debug_log("MainWindow initialization started", "INIT")
+        
         self.init_ui()
-        self.setup_bridge()
         self.setup_huggingface_service()  # Phase 3
         self.connect_signals()
+        
+        # Setup bridge after UI is fully initialized
+        debug_log("Setting up bridge after UI initialization", "INFO")
+        self.setup_bridge()
+        
         self.load_default_page()
     
     def init_ui(self):
@@ -155,23 +168,74 @@ class MainWindow(QMainWindow):
     def setup_bridge(self):
         """Setup QWebChannel bridge for Python ↔ JavaScript communication"""
         try:
+            debug_log("Setting up QWebChannel bridge", "INIT")
+            
             if self.web_view:
-                self.bridge = WebChannelBridge(self.web_view)
-                print("QWebChannel bridge setup completed successfully")
+                debug_log("Web view is available, creating bridge", "INFO")
+                
+                # Import bridge module with error handling
+                try:
+                    from ..communication.bridge import WebChannelBridge
+                    debug_log("Bridge module imported successfully", "SUCCESS")
+                except ImportError as e:
+                    debug_log(f"Failed to import bridge module: {e}", "ERROR")
+                    return
+                
+                # Create bridge instance with detailed error handling
+                try:
+                    debug_log("Creating WebChannelBridge instance", "ACTION")
+                    self.bridge = WebChannelBridge(self.web_view)
+                    debug_log("QWebChannel bridge created successfully", "SUCCESS")
+                except Exception as e:
+                    debug_log(f"Failed to create WebChannelBridge: {e}", "ERROR")
+                    print(f"Bridge creation error: {e}")
+                    import traceback
+                    traceback.print_exc()
+                    return
+                
+                debug_log("QWebChannel bridge setup completed successfully", "SUCCESS")
                 
                 # Inject JavaScript bridge code after page loads
                 self.web_view.page_loaded.connect(self.inject_bridge_js)
+                debug_log("Page load signal connected to bridge injection", "INFO")
+                
+                # Also setup bridge immediately if page is already loaded
+                if self.web_view.url().toString() != "about:blank":
+                    debug_log("Page already loaded, setting up bridge immediately", "INFO")
+                    from PySide6.QtCore import QTimer
+                    QTimer.singleShot(500, lambda: self._delayed_bridge_injection())
+                
+            else:
+                debug_log("Web view not available for bridge setup", "ERROR")
                 
         except Exception as e:
+            debug_log(f"Error setting up QWebChannel bridge: {e}", "ERROR")
             print(f"Error setting up QWebChannel bridge: {e}")
-            self.status_label.setText(f"Bridge setup failed: {e}")
+            import traceback
+            traceback.print_exc()
+            if self.status_label:
+                self.status_label.setText(f"Bridge setup failed: {e}")
     
     def inject_bridge_js(self, success):
         """Inject JavaScript bridge code when page loads"""
+        debug_log(f"Page load completed, success: {success}", "INFO")
+        
         if success and self.bridge:
+            debug_log("Injecting JavaScript bridge code", "ACTION")
             # Small delay to ensure page is fully loaded
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(1000, self.bridge.inject_javascript_bridge)
+            QTimer.singleShot(1000, lambda: self._delayed_bridge_injection())
+        else:
+            debug_log(f"Bridge injection skipped - success: {success}, bridge: {bool(self.bridge)}", "WARNING")
+    
+    def _delayed_bridge_injection(self):
+        """Delayed bridge injection with additional debugging"""
+        debug_log("Executing delayed bridge injection", "ACTION")
+        if self.bridge:
+            self.bridge.inject_javascript_bridge()
+            debug_log("Bridge injection completed", "SUCCESS")
+        else:
+            debug_log("Bridge object not available for injection", "ERROR")
     
     def setup_huggingface_service(self):
         """Setup HuggingFace service for Phase 3"""
@@ -205,8 +269,13 @@ class MainWindow(QMainWindow):
     
     def navigate_to_url_string(self, url):
         """Navigate to a specific URL string"""
+        debug_log(f"Navigating to URL: {url}", "ACTION")
+        
         if self.web_view:
             self.web_view.navigate_to_url(url)
+            self.url_bar.setText(url)
+        else:
+            debug_log("Web view not available for navigation", "ERROR")
     
     @Slot()
     def go_back(self):
@@ -277,12 +346,29 @@ class MainWindow(QMainWindow):
     @Slot()
     def load_test_page(self):
         """Load the bridge test page"""
+        debug_log("Loading bridge test page", "ACTION")
+        
         import os
         test_page_path = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'test_page.html')
-        test_page_url = f"file://{os.path.abspath(test_page_path)}"
+        test_page_abs_path = os.path.abspath(test_page_path)
         
-        print(f"Loading test page: {test_page_url}")
-        self.navigate_to_url_string(test_page_url)
+        # Check if file exists
+        if not os.path.exists(test_page_abs_path):
+            debug_log(f"Test page file not found: {test_page_abs_path}", "ERROR")
+            self.status_label.setText("Test page file not found")
+            return
+        
+        # Use QUrl.fromLocalFile() for proper local file URL handling
+        test_page_qurl = QUrl.fromLocalFile(test_page_abs_path)
+        test_page_url = test_page_qurl.toString()
+        
+        debug_log(f"Test page path: {test_page_abs_path}", "DEBUG")
+        debug_log(f"Test page QUrl: {test_page_url}", "DEBUG")
+        debug_log(f"QUrl isValid: {test_page_qurl.isValid()}", "DEBUG")
+        debug_log(f"QUrl isLocalFile: {test_page_qurl.isLocalFile()}", "DEBUG")
+        
+        # Load the page using QUrl object directly
+        self.web_view.load(test_page_qurl)
     
     @Slot(str, str)
     def on_bridge_message(self, message_type, data):
@@ -355,12 +441,29 @@ class MainWindow(QMainWindow):
     @Slot()
     def load_hf_test_page(self):
         """Load the HuggingFace test page"""
+        debug_log("Loading HuggingFace test page", "ACTION")
+        
         import os
         hf_test_path = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'hf_test.html')
-        hf_test_url = f"file://{os.path.abspath(hf_test_path)}"
+        hf_test_abs_path = os.path.abspath(hf_test_path)
         
-        print(f"Loading HuggingFace test page: {hf_test_url}")
-        self.navigate_to_url_string(hf_test_url)
+        # Check if file exists
+        if not os.path.exists(hf_test_abs_path):
+            debug_log(f"HF test page file not found: {hf_test_abs_path}", "ERROR")
+            self.status_label.setText("HF test page file not found")
+            return
+        
+        # Use QUrl.fromLocalFile() for proper local file URL handling
+        hf_test_qurl = QUrl.fromLocalFile(hf_test_abs_path)
+        hf_test_url = hf_test_qurl.toString()
+        
+        debug_log(f"HF test page path: {hf_test_abs_path}", "DEBUG")
+        debug_log(f"HF test page QUrl: {hf_test_url}", "DEBUG")
+        debug_log(f"QUrl isValid: {hf_test_qurl.isValid()}", "DEBUG")
+        debug_log(f"QUrl isLocalFile: {hf_test_qurl.isLocalFile()}", "DEBUG")
+        
+        # Load the page using QUrl object directly
+        self.web_view.load(hf_test_qurl)
     
     @Slot(str, bool, str)
     def on_hf_model_loaded(self, model_name, success, message):
