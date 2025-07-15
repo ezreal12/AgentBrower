@@ -9,6 +9,12 @@ from PySide6.QtWebChannel import QWebChannel
 import json
 import logging
 import datetime
+import sys
+import os
+
+# Add ml module to path
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'ml'))
+from smollm3_service import get_smollm3_service
 
 logger = logging.getLogger(__name__)
 
@@ -174,15 +180,413 @@ class PythonBridge(QObject):
         return json.dumps(status)
 
 
-class WebChannelBridge:
-    """Simplified WebChannel bridge manager"""
+class WebChannelBridge(QObject):
+    """Enhanced WebChannel bridge with comprehensive logging and error handling"""
+    
+    # QWebChannel JavaScript code (inline to avoid resource loading issues)
+    QWEBCHANNEL_JS = '''
+/****************************************************************************
+**
+** Copyright (C) 2016 The Qt Company Ltd.
+** Copyright (C) 2016 Klarälvdalens Datakonsult AB, a KDAB Group company
+**
+****************************************************************************/
+
+"use strict";
+
+(function() {
+
+var QWebChannelMessageTypes = {
+    signal: 1,
+    propertyUpdate: 2,
+    init: 3,
+    idle: 4,
+    debug: 5,
+    invokeMethod: 6,
+    connectToSignal: 7,
+    disconnectFromSignal: 8,
+    setProperty: 9,
+    response: 10,
+};
+
+var QWebChannel = function(transport, initCallback)
+{
+    if (typeof transport !== "object" || typeof transport.send !== "function") {
+        console.error("The QWebChannel expects a transport object with a send function and onmessage callback property." +
+                     " Given is: transport: " + typeof(transport) + ", transport.send: " + typeof(transport.send));
+        return;
+    }
+
+    var channel = this;
+    this.transport = transport;
+
+    this.send = function(data)
+    {
+        if (typeof(data) !== "string") {
+            data = JSON.stringify(data);
+        }
+        channel.transport.send(data);
+    };
+
+    this.transport.onmessage = function(message)
+    {
+        var data = message.data;
+        if (typeof data === "string") {
+            data = JSON.parse(data);
+        }
+        switch (data.type) {
+            case QWebChannelMessageTypes.signal:
+                channel.handleSignal(data);
+                break;
+            case QWebChannelMessageTypes.response:
+                channel.handleResponse(data);
+                break;
+            case QWebChannelMessageTypes.propertyUpdate:
+                channel.handlePropertyUpdate(data);
+                break;
+            default:
+                console.error("invalid message received:", message.data);
+                break;
+        }
+    };
+
+    this.execCallbacks = {};
+    this.execId = 0;
+    this.exec = function(data, callback)
+    {
+        if (!callback) {
+            // if no callback is given, send directly
+            channel.send(data);
+            return;
+        }
+        if (channel.execId === Number.MAX_VALUE) {
+            // wrap
+            channel.execId = Number.MIN_VALUE;
+        }
+        if (data.hasOwnProperty("id")) {
+            console.error("Cannot exec message with property id: " + JSON.stringify(data));
+            return;
+        }
+        data.id = channel.execId++;
+        channel.execCallbacks[data.id] = callback;
+        channel.send(data);
+    };
+
+    this.objects = {};
+
+    this.handleSignal = function(message)
+    {
+        var object = channel.objects[message.object];
+        if (object) {
+            object.signalEmitted(message.signal, message.args);
+        } else {
+            console.warn("Unhandled signal: " + message.object + "::" + message.signal);
+        }
+    };
+
+    this.handleResponse = function(message)
+    {
+        if (!message.hasOwnProperty("id")) {
+            console.error("Invalid response message received: ", JSON.stringify(message));
+            return;
+        }
+        channel.execCallbacks[message.id](message.data);
+        delete channel.execCallbacks[message.id];
+    };
+
+    this.handlePropertyUpdate = function(message)
+    {
+        for (var i in message.data) {
+            var data = message.data[i];
+            var object = channel.objects[data.object];
+            if (object) {
+                object.propertyUpdate(data.signals, data.properties);
+            } else {
+                console.warn("Unhandled property update: " + data.object + " :: " + JSON.stringify(data));
+            }
+        }
+        channel.exec({type: QWebChannelMessageTypes.idle});
+    };
+
+    this.debug = function(message)
+    {
+        channel.send({type: QWebChannelMessageTypes.debug, data: message});
+    };
+
+    channel.exec({type: QWebChannelMessageTypes.init}, function(data) {
+        for (var objectName in data) {
+            var object = new QObject(objectName, data[objectName], channel);
+        }
+        // now unwrap properties, which might reference other registered objects
+        for (var objectName in channel.objects) {
+            channel.objects[objectName].unwrapProperties();
+        }
+        if (initCallback) {
+            initCallback(channel);
+        }
+        channel.exec({type: QWebChannelMessageTypes.idle});
+    });
+};
+
+function QObject(name, data, webChannel)
+{
+    this.__id__ = name;
+    webChannel.objects[name] = this;
+
+    // List of callbacks that get invoked upon signal emission
+    this.__objectSignals__ = {};
+
+    // Cache of all properties, updated when a notify signal is emitted
+    this.__propertyCache__ = {};
+
+    var object = this;
+
+    // ----------------------------------------------------------------------
+
+    this.unwrapQObject = function(response)
+    {
+        if (response instanceof Array) {
+            // support list of objects
+            var ret = new Array(response.length);
+            for (var i = 0; i < response.length; ++i) {
+                ret[i] = object.unwrapQObject(response[i]);
+            }
+            return ret;
+        }
+        if (!response
+            || !response["__QObject*__"]
+            || response.id === undefined) {
+            return response;
+        }
+
+        var objectId = response.id;
+        if (webChannel.objects[objectId])
+            return webChannel.objects[objectId];
+
+        if (!response.data) {
+            console.error("Cannot unwrap unknown QObject " + objectId + " without data.");
+            return;
+        }
+
+        var qObject = new QObject( objectId, response.data, webChannel );
+        qObject.destroyed.connect(function() {
+            if (webChannel.objects[objectId] === qObject) {
+                delete webChannel.objects[objectId];
+                // reset the now deleted QObject to an empty {} object
+                // just assigning {} though would not have the desired effect, but the
+                // below also ensures all external references will see the empty map
+                // NOTE: this detour is necessary to workaround QTBUG-40021
+                var propertyNames = [];
+                for (var propertyName in qObject) {
+                    propertyNames.push(propertyName);
+                }
+                for (var idx in propertyNames) {
+                    delete qObject[propertyNames[idx]];
+                }
+            }
+        });
+        // here we are already initialized, and thus must directly unwrap the properties
+        qObject.unwrapProperties();
+        return qObject;
+    };
+
+    this.unwrapProperties = function()
+    {
+        for (var propertyIdx in object.__propertyCache__) {
+            object.__propertyCache__[propertyIdx] = object.unwrapQObject(object.__propertyCache__[propertyIdx]);
+        }
+    };
+
+    function addSignal(signalData, isPropertyNotifySignal)
+    {
+        var signalName = signalData[0];
+        var signalIndex = signalData[1];
+        object[signalName] = {
+            connect: function(callback) {
+                if (typeof(callback) !== "function") {
+                    console.error("Bad callback given to connect to signal " + signalName);
+                    return;
+                }
+
+                object.__objectSignals__[signalIndex] = object.__objectSignals__[signalIndex] || [];
+                object.__objectSignals__[signalIndex].push(callback);
+
+                if (!isPropertyNotifySignal && signalName !== "destroyed") {
+                    // only required for "pure" signals, handled separately for properties in propertyUpdate
+                    // also note that we always get notified about the destroyed signal
+                    webChannel.exec({
+                        type: QWebChannelMessageTypes.connectToSignal,
+                        object: object.__id__,
+                        signal: signalIndex
+                    });
+                }
+            },
+            disconnect: function(callback) {
+                if (typeof(callback) !== "function") {
+                    console.error("Bad callback given to disconnect from signal " + signalName);
+                    return;
+                }
+                object.__objectSignals__[signalIndex] = object.__objectSignals__[signalIndex] || [];
+                var idx = object.__objectSignals__[signalIndex].indexOf(callback);
+                if (idx === -1) {
+                    console.error("Cannot find connection of signal " + signalName + " to given function");
+                    return;
+                }
+                object.__objectSignals__[signalIndex].splice(idx, 1);
+                if (!isPropertyNotifySignal && object.__objectSignals__[signalIndex].length === 0) {
+                    // only required for "pure" signals, handled separately for properties in propertyUpdate
+                    webChannel.exec({
+                        type: QWebChannelMessageTypes.disconnectFromSignal,
+                        object: object.__id__,
+                        signal: signalIndex
+                    });
+                }
+            }
+        };
+    }
+
+    /**
+     * Invokes all callbacks for the given signalname. Also works for property notify callbacks.
+     */
+    function invokeSignalCallbacks(signalName, signalArgs)
+    {
+        var connections = object.__objectSignals__[signalName];
+        if (connections) {
+            connections.forEach(function(callback) {
+                callback.apply(callback, signalArgs);
+            });
+        }
+    }
+
+    this.propertyUpdate = function(signals, propertyMap)
+    {
+        // update property cache
+        for (var propertyIndex in propertyMap) {
+            var propertyValue = propertyMap[propertyIndex];
+            object.__propertyCache__[propertyIndex] = propertyValue;
+        }
+
+        for (var signalName in signals) {
+            // Invoke all callbacks, as signalEmitted() does not. This ensures the
+            // property cache is updated before the callbacks are invoked.
+            invokeSignalCallbacks(signalName, signals[signalName]);
+        }
+    };
+
+    this.signalEmitted = function(signalName, signalArgs)
+    {
+        invokeSignalCallbacks(signalName, signalArgs);
+    };
+
+    function addMethod(methodData)
+    {
+        var methodName = methodData[0];
+        var methodIdx = methodData[1];
+        object[methodName] = function() {
+            var args = [];
+            var callback;
+            for (var i = 0; i < arguments.length; ++i) {
+                if (typeof arguments[i] === "function")
+                    callback = arguments[i];
+                else
+                    args.push(arguments[i]);
+            }
+
+            webChannel.exec({
+                "type": QWebChannelMessageTypes.invokeMethod,
+                "object": object.__id__,
+                "method": methodIdx,
+                "args": args
+            }, function(response) {
+                if (response !== undefined) {
+                    var result = object.unwrapQObject(response);
+                    if (callback) {
+                        (callback)(result);
+                    }
+                }
+            });
+        };
+    }
+
+    function bindGetterSetter(propertyInfo)
+    {
+        var propertyIndex = propertyInfo[0];
+        var propertyName = propertyInfo[1];
+        var notifySignalData = propertyInfo[2];
+        // initialize property cache with current value
+        // NOTE: if this is an object, it is not directly unwrapped as it might
+        // reference other QObject that we do not know yet
+        object.__propertyCache__[propertyIndex] = propertyInfo[3];
+
+        if (notifySignalData) {
+            if (notifySignalData[0] === 1) {
+                // signal name is optimized away, reconstruct the actual name
+                notifySignalData[0] = propertyName + "Changed";
+            }
+            addSignal(notifySignalData, true);
+        }
+
+        Object.defineProperty(object, propertyName, {
+            configurable: true,
+            get: function () {
+                var propertyValue = object.__propertyCache__[propertyIndex];
+                if (propertyValue === undefined) {
+                    // This shouldn't happen
+                    console.warn("Undefined value in property cache for property \"" + propertyName + "\" in object " + object.__id__);
+                }
+
+                return propertyValue;
+            },
+            set: function(value) {
+                if (value === undefined) {
+                    console.warn("Property setter for " + propertyName + " called with undefined value!");
+                    return;
+                }
+                object.__propertyCache__[propertyIndex] = value;
+                webChannel.exec({
+                    "type": QWebChannelMessageTypes.setProperty,
+                    "object": object.__id__,
+                    "property": propertyIndex,
+                    "value": value
+                });
+            }
+        });
+
+    }
+
+    // ----------------------------------------------------------------------
+
+    data.methods.forEach(addMethod);
+
+    data.properties.forEach(bindGetterSetter);
+
+    data.signals.forEach(function(signal) { addSignal(signal, false); });
+
+    for (var name in data.enums) {
+        object[name] = data.enums[name];
+    }
+}
+
+//required for use with nodejs
+if (typeof module === 'object') {
+    module.exports = {
+        QWebChannel: QWebChannel
+    };
+}
+
+if (typeof window !== "undefined") {
+    window.QWebChannel = QWebChannel;
+}
+
+})();
+'''
     
     def __init__(self, web_view):
+        super().__init__()
         self.web_view = web_view
-        self.channel = QWebChannel()
         self.python_bridge = PythonBridge()
-        
-        bridge_log("WebChannelBridge created", "INIT")
+        self.python_bridge.set_web_view(web_view)
+        self.channel = None
         self.setup_channel()
     
     def setup_channel(self):
@@ -246,54 +650,139 @@ class WebChannelBridge:
         """Handle ML request signal with logging"""
         bridge_log(f"🤖 Signal: ml_request_received - Task: {task_type}, Params: {parameters}", "SIGNAL")
         
-        # 🔥 FIX: Add basic HuggingFace response handling
+        # 🔥 FIX: Add SmolLM3-3B service integration
         try:
+            smollm3 = get_smollm3_service()
+            
             if task_type == "hf_status_request":
-                # Send mock status response
+                # Get real SmolLM3 status
+                status = smollm3.get_status()
                 response_data = {
                     "huggingface_available": True,
                     "torch_available": True,
-                    "loaded_models": {},
+                    "smollm3_status": status,
+                    "loaded_models": {"SmolLM3-3B": status["is_loaded"]},
                     "memory_usage": {"used_percent": 45}
                 }
                 self.python_bridge.send_to_javascript("hf_status_response", response_data)
                 
             elif task_type == "hf_load_model":
                 model_key = parameters.get("model_key", "unknown")
-                # Send mock load success response
-                response_data = {
-                    "model_key": model_key,
-                    "status": "loaded",
-                    "message": "Model loaded successfully"
-                }
-                self.python_bridge.send_to_javascript("hf_model_loaded", response_data)
+                
+                if model_key == "smollm3" or "SmolLM3" in model_key:
+                    # Load SmolLM3-3B model
+                    bridge_log("Loading SmolLM3-3B model...", "ACTION")
+                    result = smollm3.load_model()
+                    
+                    if result["success"]:
+                        response_data = {
+                            "model_key": model_key,
+                            "status": "loaded",
+                            "message": result["message"],
+                            "load_time": result.get("load_time", 0),
+                            "model_params": result.get("model_params", 0)
+                        }
+                        self.python_bridge.send_to_javascript("hf_model_loaded", response_data)
+                    else:
+                        response_data = {
+                            "model_key": model_key,
+                            "status": "error",
+                            "error": result["error"]
+                        }
+                        self.python_bridge.send_to_javascript("hf_model_error", response_data)
+                else:
+                    # Mock response for other models
+                    response_data = {
+                        "model_key": model_key,
+                        "status": "loaded",
+                        "message": "Mock model loaded successfully"
+                    }
+                    self.python_bridge.send_to_javascript("hf_model_loaded", response_data)
                 
             elif task_type == "hf_inference":
                 request_id = parameters.get("request_id", "unknown")
-                # Send mock inference response
-                response_data = {
-                    "request_id": request_id,
-                    "input_text": parameters.get("text", ""),
-                    "model_name": parameters.get("model_key", "unknown"),
-                    "result": [{"label": "POSITIVE", "score": 0.9998}],
-                    "processing_time": 0.123
-                }
-                self.python_bridge.send_to_javascript(f"hf_result_{request_id}", response_data)
+                text = parameters.get("text", "")
+                model_key = parameters.get("model_key", "unknown")
+                
+                if model_key == "smollm3" or "SmolLM3" in model_key:
+                    # Use SmolLM3-3B for inference
+                    bridge_log(f"SmolLM3 inference: {text[:50]}...", "ACTION")
+                    result = smollm3.generate_text(text, max_new_tokens=200)
+                    
+                    if result["success"]:
+                        response_data = {
+                            "request_id": request_id,
+                            "input_text": text,
+                            "model_name": "SmolLM3-3B",
+                            "result": result["generated_text"],
+                            "processing_time": result["generation_time"],
+                            "input_tokens": result.get("input_tokens", 0),
+                            "output_tokens": result.get("output_tokens", 0)
+                        }
+                    else:
+                        response_data = {
+                            "request_id": request_id,
+                            "error": result["error"],
+                            "message": result["message"]
+                        }
+                    
+                    self.python_bridge.send_to_javascript(f"hf_result_{request_id}", response_data)
+                else:
+                    # Mock response for other models
+                    response_data = {
+                        "request_id": request_id,
+                        "input_text": text,
+                        "model_name": model_key,
+                        "result": [{"label": "POSITIVE", "score": 0.9998}],
+                        "processing_time": 0.123
+                    }
+                    self.python_bridge.send_to_javascript(f"hf_result_{request_id}", response_data)
                 
             elif task_type == "hf_question_answering":
                 request_id = parameters.get("request_id", "unknown")
-                # Send mock Q&A response
-                response_data = {
-                    "request_id": request_id,
-                    "question": parameters.get("question", ""),
-                    "answer": "This is a mock answer from the HuggingFace Q&A model.",
-                    "confidence": 0.95,
-                    "processing_time": 0.234
-                }
+                question = parameters.get("question", "")
+                context = parameters.get("context", "")
+                
+                # Use SmolLM3-3B for Q&A
+                prompt = f"Context: {context}\n\nQuestion: {question}\n\nAnswer:"
+                bridge_log(f"SmolLM3 Q&A: {question}", "ACTION")
+                result = smollm3.generate_text(prompt, max_new_tokens=300)
+                
+                if result["success"]:
+                    response_data = {
+                        "request_id": request_id,
+                        "question": question,
+                        "answer": result["generated_text"],
+                        "confidence": 0.95,
+                        "processing_time": result["generation_time"]
+                    }
+                else:
+                    response_data = {
+                        "request_id": request_id,
+                        "question": question,
+                        "answer": "Sorry, I couldn't process your question.",
+                        "error": result["error"],
+                        "confidence": 0.0,
+                        "processing_time": 0
+                    }
+                
                 self.python_bridge.send_to_javascript(f"hf_result_{request_id}", response_data)
+                
+            # 🔥 NEW: Add SmolLM3 specific commands
+            elif task_type == "smollm3_test":
+                bridge_log("Testing SmolLM3-3B model...", "ACTION")
+                result = smollm3.test_model()
+                self.python_bridge.send_to_javascript("smollm3_test_result", result)
+                
+            elif task_type == "smollm3_unload":
+                bridge_log("Unloading SmolLM3-3B model...", "ACTION")
+                result = smollm3.unload_model()
+                self.python_bridge.send_to_javascript("smollm3_unload_result", result)
                 
         except Exception as e:
             bridge_log(f"Error handling ML request: {e}", "ERROR")
+            import traceback
+            bridge_log(f"Traceback: {traceback.format_exc()}", "ERROR")
     
     def _on_browser_command(self, command, parameters):
         """Handle browser command signal with logging"""
@@ -313,6 +802,14 @@ class WebChannelBridge:
         bridge_log(f"Page object: {page}", "DEBUG")
         bridge_log(f"Page URL: {page.url().toString()}", "DEBUG")
         bridge_log(f"Page load progress: {self.web_view.loadProgress}", "DEBUG")
+        
+        # First inject QWebChannel JavaScript code
+        qwebchannel_injection = f"""
+        // Step 0: Load QWebChannel inline to avoid resource loading issues
+        console.log('🔗 === Loading QWebChannel inline ===');
+        {self.QWEBCHANNEL_JS}
+        console.log('🔗 ✅ QWebChannel loaded inline successfully');
+        """
         
         js_code = """
         // AgentBrowser - Enhanced JavaScript Bridge with Comprehensive Logging
@@ -572,8 +1069,9 @@ class WebChannelBridge:
         console.log('🔗 === JavaScript Bridge Setup Complete ===');
         """
         
-        # Inject the code
-        self.web_view.page().runJavaScript(js_code, self._on_js_injection_complete)
+        # Inject QWebChannel first, then AgentBridge
+        combined_js = qwebchannel_injection + "\n" + js_code
+        self.web_view.page().runJavaScript(combined_js, self._on_js_injection_complete)
     
     def _on_js_injection_complete(self, result):
         """Handle JavaScript injection completion"""

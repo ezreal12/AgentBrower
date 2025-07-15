@@ -20,7 +20,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence
 
 from .web_view import CustomWebEngineView
 from .enhanced_web_page import EnhancedWebEnginePage
-from communication.bridge_fixed import WebChannelBridge
+from communication.bridge_refactored import BridgeManager
 from ml import HuggingFaceService, ModelLoader
 
 
@@ -179,18 +179,11 @@ class MainWindow(QMainWindow):
             if self.web_view:
                 debug_log("Web view is available, creating bridge", "INFO")
                 
-                # Import bridge module with error handling
+                # Create bridge manager with detailed error handling
                 try:
-                    from communication.bridge_fixed import WebChannelBridge
-                    debug_log("Bridge_fixed module imported successfully", "SUCCESS")
-                except ImportError as e:
-                    debug_log(f"Failed to import bridge_fixed module: {e}", "ERROR")
-                    return
-                
-                # Create bridge instance with detailed error handling
-                try:
-                    debug_log("Creating WebChannelBridge instance", "ACTION")
-                    self.bridge = WebChannelBridge(self.web_view)
+                    debug_log("Creating BridgeManager instance", "ACTION")
+                    self.bridge_manager = BridgeManager()
+                    self.bridge = self.bridge_manager.create_bridge(self.web_view)
                     debug_log("QWebChannel bridge created successfully", "SUCCESS")
                 except Exception as e:
                     debug_log(f"Failed to create WebChannelBridge: {e}", "ERROR")

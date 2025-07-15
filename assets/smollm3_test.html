@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmolLM3-3B 테스트 페이지</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .status-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #e0e6ed;
+            border-radius: 8px;
+            background-color: #fafbfc;
+        }
+        
+        .section h2 {
+            color: #2c3e50;
+            margin-top: 0;
+            font-size: 1.5em;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        
+        .input-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            resize: vertical;
+            height: 100px;
+        }
+        
+        .result-area {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 20px;
+            margin-top: 20px;
+            min-height: 100px;
+        }
+        
+        .status-info {
+            background-color: #e7f3ff;
+            border: 1px solid #b3d9ff;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .log-area {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 6px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+        
+        .log-info { color: #3498db; }
+        .log-success { color: #2ecc71; }
+        .log-error { color: #e74c3c; }
+        .log-warning { color: #f39c12; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 SmolLM3-3B 테스트 페이지</h1>
+        
+        <div class="status-banner">
+            <h3>SmolLM3-3B CPU 모드 테스트</h3>
+            <p>HuggingFaceTB/SmolLM3-3B 모델의 로딩 및 추론 기능을 테스트합니다.</p>
+        </div>
+        
+        <!-- 모델 상태 -->
+        <div class="section">
+            <h2>📊 모델 상태</h2>
+            <div class="status-info" id="model-status">
+                <strong>상태:</strong> <span id="status-text">확인 중...</span><br>
+                <strong>로드 시간:</strong> <span id="load-time">-</span><br>
+                <strong>모델 파라미터:</strong> <span id="model-params">-</span>
+            </div>
+            
+            <div class="controls">
+                <button class="btn-primary" onclick="loadSmolLM3()">모델 로드</button>
+                <button class="btn-secondary" onclick="checkStatus()">상태 확인</button>
+                <button class="btn-success" onclick="testModel()">모델 테스트</button>
+                <button class="btn-danger" onclick="unloadModel()">모델 언로드</button>
+            </div>
+        </div>
+        
+        <!-- 텍스트 생성 테스트 -->
+        <div class="section">
+            <h2>💬 텍스트 생성 테스트</h2>
+            <div class="input-group">
+                <label for="prompt-input">프롬프트 입력:</label>
+                <textarea id="prompt-input" placeholder="SmolLM3-3B에게 질문하거나 요청할 내용을 입력하세요...">Give me a brief explanation of artificial intelligence in simple terms.</textarea>
+            </div>
+            
+            <div class="controls">
+                <button class="btn-primary" onclick="generateText()">텍스트 생성</button>
+                <button class="btn-secondary" onclick="clearResults()">결과 지우기</button>
+            </div>
+            
+            <div class="result-area" id="generation-results">
+                <p style="text-align: center; color: #666;">생성 결과가 여기에 표시됩니다.</p>
+            </div>
+        </div>
+        
+        <!-- 로그 출력 -->
+        <div class="section">
+            <h2>📋 실행 로그</h2>
+            <div class="controls">
+                <button class="btn-secondary" onclick="clearLogs()">로그 지우기</button>
+            </div>
+            <div class="log-area" id="log-area">
+                <div class="log-entry">
+                    <span class="log-info">[시작] SmolLM3-3B 테스트 페이지 로드됨</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- QWebChannel 스크립트 -->
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    
+    <script>
+        // SmolLM3-3B 테스트 스크립트
+        let isConnected = false;
+        
+        // 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeBridge();
+            logMessage('페이지 초기화 완료', 'info');
+        });
+        
+        function initializeBridge() {
+            logMessage('브리지 초기화 중...', 'info');
+            
+            // AgentBridge 연결 확인
+            if (window.AgentBridge && window.AgentBridge.connected) {
+                logMessage('AgentBridge 연결됨', 'success');
+                isConnected = true;
+                checkStatus();
+            } else {
+                logMessage('AgentBridge 연결 대기 중...', 'warning');
+                
+                // 연결 재시도
+                setTimeout(initializeBridge, 1000);
+            }
+        }
+        
+        function loadSmolLM3() {
+            logMessage('SmolLM3-3B 모델 로드 요청...', 'info');
+            
+            if (!isConnected) {
+                logMessage('브리지가 연결되지 않음', 'error');
+                return;
+            }
+            
+            try {
+                window.AgentBridge.sendToPython('hf_load_model', {
+                    model_key: 'smollm3',
+                    model_name: 'HuggingFaceTB/SmolLM3-3B',
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('hf_model_loaded', function(result) {
+                    logMessage('모델 로드 성공: ' + result.message, 'success');
+                    updateModelStatus('로드됨', result.load_time, result.model_params);
+                });
+                
+                window.AgentBridge.onMessage('hf_model_error', function(result) {
+                    logMessage('모델 로드 실패: ' + result.error, 'error');
+                    updateModelStatus('오류', 0, 0);
+                });
+                
+            } catch (error) {
+                logMessage('모델 로드 요청 실패: ' + error.message, 'error');
+            }
+        }
+        
+        function checkStatus() {
+            logMessage('모델 상태 확인 중...', 'info');
+            
+            if (!isConnected) {
+                logMessage('브리지가 연결되지 않음', 'error');
+                return;
+            }
+            
+            try {
+                window.AgentBridge.sendToPython('hf_status_request', {
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('hf_status_response', function(result) {
+                    logMessage('상태 확인 완료', 'success');
+                    
+                    if (result.smollm3_status) {
+                        const status = result.smollm3_status;
+                        updateModelStatus(
+                            status.is_loaded ? '로드됨' : '미로드',
+                            0,
+                            0
+                        );
+                        logMessage('SmolLM3 상태: ' + JSON.stringify(status), 'info');
+                    }
+                });
+                
+            } catch (error) {
+                logMessage('상태 확인 실패: ' + error.message, 'error');
+            }
+        }
+        
+        function testModel() {
+            logMessage('모델 테스트 실행...', 'info');
+            
+            if (!isConnected) {
+                logMessage('브리지가 연결되지 않음', 'error');
+                return;
+            }
+            
+            try {
+                window.AgentBridge.sendToPython('smollm3_test', {
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('smollm3_test_result', function(result) {
+                    if (result.success) {
+                        logMessage('모델 테스트 성공: ' + result.generated_text.substring(0, 100) + '...', 'success');
+                        displayGenerationResult(result);
+                    } else {
+                        logMessage('모델 테스트 실패: ' + result.error, 'error');
+                    }
+                });
+                
+            } catch (error) {
+                logMessage('모델 테스트 실패: ' + error.message, 'error');
+            }
+        }
+        
+        function generateText() {
+            const prompt = document.getElementById('prompt-input').value;
+            
+            if (!prompt.trim()) {
+                logMessage('프롬프트를 입력해주세요', 'warning');
+                return;
+            }
+            
+            logMessage('텍스트 생성 시작: ' + prompt.substring(0, 50) + '...', 'info');
+            
+            if (!isConnected) {
+                logMessage('브리지가 연결되지 않음', 'error');
+                return;
+            }
+            
+            try {
+                const requestId = 'gen_' + Date.now();
+                
+                window.AgentBridge.sendToPython('hf_inference', {
+                    request_id: requestId,
+                    model_key: 'smollm3',
+                    text: prompt,
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('hf_result_' + requestId, function(result) {
+                    if (result.error) {
+                        logMessage('텍스트 생성 실패: ' + result.error, 'error');
+                    } else {
+                        logMessage('텍스트 생성 완료 (' + result.processing_time.toFixed(2) + 's)', 'success');
+                        displayGenerationResult(result);
+                    }
+                });
+                
+            } catch (error) {
+                logMessage('텍스트 생성 요청 실패: ' + error.message, 'error');
+            }
+        }
+        
+        function unloadModel() {
+            logMessage('모델 언로드 요청...', 'info');
+            
+            if (!isConnected) {
+                logMessage('브리지가 연결되지 않음', 'error');
+                return;
+            }
+            
+            try {
+                window.AgentBridge.sendToPython('smollm3_unload', {
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 결과 콜백 등록
+                window.AgentBridge.onMessage('smollm3_unload_result', function(result) {
+                    if (result.success) {
+                        logMessage('모델 언로드 성공', 'success');
+                        updateModelStatus('미로드', 0, 0);
+                    } else {
+                        logMessage('모델 언로드 실패: ' + result.error, 'error');
+                    }
+                });
+                
+            } catch (error) {
+                logMessage('모델 언로드 요청 실패: ' + error.message, 'error');
+            }
+        }
+        
+        function updateModelStatus(status, loadTime, modelParams) {
+            document.getElementById('status-text').textContent = status;
+            document.getElementById('load-time').textContent = loadTime ? loadTime.toFixed(2) + 's' : '-';
+            document.getElementById('model-params').textContent = modelParams ? modelParams.toLocaleString() : '-';
+        }
+        
+        function displayGenerationResult(result) {
+            const resultsArea = document.getElementById('generation-results');
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.style.cssText = 'background: white; border: 1px solid #ddd; border-radius: 6px; padding: 15px; margin-bottom: 15px;';
+            
+            resultDiv.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <strong>생성 결과</strong>
+                    <span style="color: #666; font-size: 0.9em;">${new Date().toLocaleString()}</span>
+                </div>
+                <div style="background: #f8f9fa; padding: 10px; border-radius: 4px; margin-bottom: 10px;">
+                    <strong>프롬프트:</strong> ${result.input_text || result.prompt || '테스트 프롬프트'}
+                </div>
+                <div style="background: #e7f3ff; padding: 10px; border-radius: 4px; margin-bottom: 10px;">
+                    <strong>생성된 텍스트:</strong><br>
+                    ${result.generated_text || result.result}
+                </div>
+                <div style="color: #666; font-size: 0.9em;">
+                    <strong>처리 시간:</strong> ${result.processing_time?.toFixed(3) || result.generation_time?.toFixed(3) || 0}초 |
+                    <strong>입력 토큰:</strong> ${result.input_tokens || 0} |
+                    <strong>출력 토큰:</strong> ${result.output_tokens || 0}
+                </div>
+            `;
+            
+            resultsArea.appendChild(resultDiv);
+            resultsArea.scrollTop = resultsArea.scrollHeight;
+        }
+        
+        function clearResults() {
+            document.getElementById('generation-results').innerHTML = 
+                '<p style="text-align: center; color: #666;">생성 결과가 여기에 표시됩니다.</p>';
+        }
+        
+        function clearLogs() {
+            document.getElementById('log-area').innerHTML = '';
+        }
+        
+        function logMessage(message, level = 'info') {
+            const logArea = document.getElementById('log-area');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `
+                <span style="color: #95a5a6;">[${timestamp}]</span>
+                <span class="log-${level}">${message}</span>
+            `;
+            
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+    </script>
+</body>
+</html>
